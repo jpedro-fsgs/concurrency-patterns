@@ -1,0 +1,33 @@
+# C build outputs
+c/*
+!c/*.c
+!c/*.h
+!c/Makefile
+*.o
+*.out
+
+# Go build outputs
+go/*
+!go/*.go
+!go/go.mod
+!go/go.sum
+*.exe
+*.test
+coverage.out
+
+# Python cache and bytecode
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Common editor and OS files
+.DS_Store
+.vscode/
+*.swp
+*.swo
+
+# Generic logs and temporary files
+*.log
+*.tmp
+*.bak
