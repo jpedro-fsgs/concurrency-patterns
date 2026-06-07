@@ -24,8 +24,8 @@ func producer(buffer chan<- int, wg *sync.WaitGroup) {
 		fmt.Printf("\033[1;32m[PRODUTOR] Produziu item %d (Buffer atual: %d/%d)\033[0m\n", 
 			item, len(buffer), bufferSize)
 
-		// Simula tempo de produção (entre 50ms e 150ms)
-		time.Sleep(time.Duration(50+rand.Intn(100)) * time.Millisecond)
+		// Simula tempo de produção (entre 200ms e 400ms)
+		time.Sleep(time.Duration(200+rand.Intn(200)) * time.Millisecond)
 	}
 	fmt.Println("\033[1;32m[PRODUTOR] Fim da produção. Canal fechado!\033[0m")
 }
@@ -39,8 +39,8 @@ func consumer(id int, buffer <-chan int, wg *sync.WaitGroup) {
 		fmt.Printf("\033[1;34m[CONSUMIDOR %d] Consumiu item %d (Buffer atual: %d/%d)\033[0m\n", 
 			id, item, len(buffer), bufferSize)
 
-		// Simula tempo de consumo (entre 150ms e 350ms)
-		time.Sleep(time.Duration(150+rand.Intn(200)) * time.Millisecond)
+		// Simula tempo de consumo (entre 1500ms e 2500ms)
+		time.Sleep(time.Duration(1500+rand.Intn(1000)) * time.Millisecond)
 	}
 	fmt.Printf("\033[1;34m[CONSUMIDOR %d] Canal vazio e fechado. Saindo...\033[0m\n", id)
 }

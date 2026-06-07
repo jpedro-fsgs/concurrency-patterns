@@ -3,7 +3,7 @@
 #include <pthread.h>
 #include <unistd.h>
 
-#define BUFFER_SIZE 3
+#define BUFFER_SIZE 5
 
 int buffer[BUFFER_SIZE];
 int in = 0;
@@ -71,6 +71,9 @@ void* consumer(void* arg) {
 }
 
 int main() {
+    // Desabilitar buffering do stdout para garantir transmissão instantânea via pipe
+    setvbuf(stdout, NULL, _IONBF, 0);
+    
     pthread_t prod_thread, cons_thread;
     
     printf("\033[1;36m=== Demonstração de Deadlock em C (Travamento Silencioso) ===\033[0m\n");

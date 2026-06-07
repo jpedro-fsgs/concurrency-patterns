@@ -1,11 +1,13 @@
 #include <stdio.h>
 #include <pthread.h>
+#include <unistd.h>
 
 #define NUM_THREADS 2
-#define INCREMENTS_PER_THREAD 1000000
+#define INCREMENTS_PER_THREAD 500000000
 
 // Variável compartilhada por todos os threads (volatile para impedir que o compilador otimize o loop)
 volatile long long counter = 0;
+volatile int active_threads = NUM_THREADS;
 
 // Função executada concorrentemente pelos threads
 void* increment_counter(void* arg) {
@@ -13,10 +15,14 @@ void* increment_counter(void* arg) {
     for (int i = 0; i < INCREMENTS_PER_THREAD; i++) {
         counter++; // Operação não atômica (Leitura -> Modificação -> Escrita)
     }
+    __sync_fetch_and_sub(&active_threads, 1);
     return NULL;
 }
 
 int main() {
+    // Desabilitar buffering do stdout para garantir transmissão instantânea via pipe
+    setvbuf(stdout, NULL, _IONBF, 0);
+    
     pthread_t threads[NUM_THREADS];
     
     printf("\033[1;36m=== Demonstração de Condição de Corrida (Race Condition) ===\033[0m\n");
@@ -31,6 +37,12 @@ int main() {
             perror("Erro ao criar thread");
             return 1;
         }
+    }
+    
+    // Monitoramento do progresso em tempo real
+    while (active_threads > 0) {
+        printf("Valor parcial real: %lld\n", counter);
+        usleep(50 * 1000); // 50ms
     }
     
     // Aguarda a finalização dos threads

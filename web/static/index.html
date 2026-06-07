@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Simulador de Concorrência Multi-Paradigma</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ========================================== -->
+  <!-- VISTA 1: Menu Principal                    -->
+  <!-- ========================================== -->
+  <main id="menu-view" class="view active">
+    <header class="menu-header">
+      <h1 class="menu-title">Simulador de Concorrência Multi-Paradigma</h1>
+      <p class="menu-subtitle">
+        Produtor-Consumidor com Buffer Circular — C <span class="lang-badge lang-c">pthreads</span>
+        vs Go <span class="lang-badge lang-go">goroutines</span>
+      </p>
+    </header>
+
+    <!-- Grade de cards de demonstração -->
+    <section class="card-grid" aria-label="Demonstrações disponíveis">
+
+      <!-- Card 1: Race Condition (C) -->
+      <article class="demo-card accent-warning" onclick="selectDemo('c_race')">
+        <span class="lang-badge lang-c">C</span>
+        <div class="card-icon">⚡</div>
+        <h2 class="card-title">Race Condition</h2>
+        <p class="card-desc">
+          Duas threads incrementam um contador compartilhado sem sincronização.
+          O resultado diverge do esperado.
+        </p>
+        <span class="category-badge badge-problema">problema</span>
+      </article>
+
+      <!-- Card 2: Deadlock Silencioso (C) -->
+      <article class="demo-card accent-danger" onclick="selectDemo('c_deadlock')">
+        <span class="lang-badge lang-c">C</span>
+        <div class="card-icon">🔒</div>
+        <h2 class="card-title">Deadlock Silencioso</h2>
+        <p class="card-desc">
+          Produtor-consumidor em C com travamento silencioso — o programa simplesmente congela.
+        </p>
+        <span class="category-badge badge-problema">problema</span>
+      </article>
+
+      <!-- Card 3: Solução com Mutex (C) -->
+      <article class="demo-card accent-success" onclick="selectDemo('c_correct')">
+        <span class="lang-badge lang-c">C</span>
+        <div class="card-icon">🛡️</div>
+        <h2 class="card-title">Solução com Mutex</h2>
+        <p class="card-desc">
+          Sincronização correta com mutex e variáveis de condição (pthreads).
+          Buffer circular funcional.
+        </p>
+        <span class="category-badge badge-solucao">solução</span>
+      </article>
+
+      <!-- Card 4: Deadlock Detectado (Go) -->
+      <article class="demo-card accent-danger" onclick="selectDemo('go_deadlock')">
+        <span class="lang-badge lang-go">Go</span>
+        <div class="card-icon">🔍</div>
+        <h2 class="card-title">Deadlock Detectado</h2>
+        <p class="card-desc">
+          O runtime do Go detecta o deadlock automaticamente e encerra o programa
+          com mensagem de erro.
+        </p>
+        <span class="category-badge badge-problema">problema</span>
+      </article>
+
+      <!-- Card 5: Solução com Canais (Go) -->
+      <article class="demo-card accent-teal" onclick="selectDemo('go_correct')">
+        <span class="lang-badge lang-go">Go</span>
+        <div class="card-icon">🚀</div>
+        <h2 class="card-title">Solução com Canais</h2>
+        <p class="card-desc">
+          Comunicação via canais (channels) com buffer — a solução idiomática em Go.
+        </p>
+        <span class="category-badge badge-solucao">solução</span>
+      </article>
+
+    </section>
+  </main>
+
+  <!-- ========================================== -->
+  <!-- VISTA 2: Execução da Demonstração          -->
+  <!-- ========================================== -->
+  <main id="exec-view" class="view">
+    <!-- Barra superior -->
+    <header class="exec-header">
+      <button class="btn btn-back" onclick="backToMenu()">← Voltar</button>
+      <h2 id="exec-title" class="exec-title">Demo</h2>
+      <span id="exec-lang-badge" class="lang-badge">C</span>
+    </header>
+
+    <!-- Área de visualização do buffer -->
+    <section id="buffer-view" class="viz-area" aria-label="Visualização do buffer circular">
+      <div class="viz-row">
+        <!-- Produtores -->
+        <div class="entity-group">
+          <div id="producer-entity" class="entity producer">
+            <span class="entity-label">Produtor</span>
+          </div>
+        </div>
+
+        <!-- Buffer circular -->
+        <div class="buffer-wrapper">
+          <!-- Ponteiro IN (acima) -->
+          <div class="pointer-row">
+            <div id="pointer-in" class="pointer pointer-in" style="--slot-index: 0;">
+              <span class="pointer-label">in</span>
+              <span class="pointer-arrow">▼</span>
+            </div>
+          </div>
+
+          <!-- Slots do buffer -->
+          <div class="buffer-container" id="buffer-slots">
+            <div class="buffer-slot empty" data-index="0">
+              <span class="slot-content"></span>
+              <span class="slot-index">0</span>
+            </div>
+            <div class="buffer-slot empty" data-index="1">
+              <span class="slot-content"></span>
+              <span class="slot-index">1</span>
+            </div>
+            <div class="buffer-slot empty" data-index="2">
+              <span class="slot-content"></span>
+              <span class="slot-index">2</span>
+            </div>
+            <div class="buffer-slot empty" data-index="3">
+              <span class="slot-content"></span>
+              <span class="slot-index">3</span>
+            </div>
+            <div class="buffer-slot empty" data-index="4">
+              <span class="slot-content"></span>
+              <span class="slot-index">4</span>
+            </div>
+          </div>
+
+          <!-- Ponteiro OUT (abaixo) -->
+          <div class="pointer-row">
+            <div id="pointer-out" class="pointer pointer-out" style="--slot-index: 0;">
+              <span class="pointer-arrow">▲</span>
+              <span class="pointer-label">out</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Consumidores -->
+        <div class="entity-group">
+          <div id="consumer-entity" class="entity consumer">
+            <span class="entity-label">Consumidor</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de progresso -->
+      <div class="progress-wrapper">
+        <span class="progress-label" id="progress-label">0 / 15 itens</span>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill" style="width: 0%;"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Área de visualização da race condition -->
+    <section id="race-view" class="viz-area" style="display: none;" aria-label="Visualização da race condition">
+      <div class="race-display">
+        <div class="race-box race-expected">
+          <span class="race-label">Esperado</span>
+          <span class="race-number" id="race-expected-val">1.000.000.000</span>
+        </div>
+        <div class="race-box race-actual">
+          <span class="race-label">Obtido</span>
+          <span class="race-number" id="race-actual-val">???</span>
+        </div>
+      </div>
+      <div class="loss-wrapper">
+        <span class="loss-label" id="loss-label">Perda: —</span>
+        <div class="progress-bar loss-bar">
+          <div class="progress-fill loss-fill" id="loss-fill" style="width: 0%; background: linear-gradient(90deg, #ef4444, #f59e0b);"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Painel de log -->
+    <section class="log-section" aria-label="Log de eventos">
+      <h3 class="log-title">📋 Log de Eventos</h3>
+      <div class="log-panel" id="log-panel">
+        <!-- Entradas de log inseridas dinamicamente -->
+      </div>
+    </section>
+
+    <!-- Botões de controle -->
+    <div class="control-bar">
+      <button class="btn btn-start" id="btn-start" onclick="startDemo()">▶ Iniciar</button>
+      <button class="btn btn-stop" id="btn-stop" onclick="stopDemo()">⏹ Parar</button>
+      <button class="btn btn-back" onclick="backToMenu()">← Voltar ao Menu</button>
+    </div>
+  </main>
+
+  <!-- ========================================== -->
+  <!-- Overlay de Deadlock                        -->
+  <!-- ========================================== -->
+  <div id="deadlock-overlay" class="deadlock-overlay" aria-live="assertive">
+    <div class="deadlock-content">
+      <span class="deadlock-icon">⚠</span>
+      <h2 class="deadlock-title">DEADLOCK DETECTADO</h2>
+      <p class="deadlock-msg" id="deadlock-msg">O programa travou — nenhuma thread consegue prosseguir.</p>
+      <button class="btn btn-close-deadlock" onclick="hideDeadlockOverlay()">Fechar Notificação</button>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>

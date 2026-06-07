@@ -43,8 +43,8 @@ void* producer(void* arg) {
         
         pthread_mutex_unlock(&mutex);
         
-        // Simula tempo de produção (entre 50ms e 150ms)
-        usleep((50 + rand() % 100) * 1000);
+        // Simula tempo de produção (entre 200ms e 400ms)
+        usleep((200 + rand() % 200) * 1000);
     }
     
     // Sinaliza o término para os consumidores
@@ -87,8 +87,8 @@ void* consumer(void* arg) {
         
         pthread_mutex_unlock(&mutex);
         
-        // Simula tempo de consumo (entre 150ms e 350ms)
-        usleep((150 + rand() % 200) * 1000);
+        // Simula tempo de consumo (entre 1500ms e 2500ms)
+        usleep((1500 + rand() % 1000) * 1000);
     }
     
     printf("\033[1;34m[CONSUMIDOR %ld] Sem mais itens. Saindo...\033[0m\n", id);
@@ -96,6 +96,9 @@ void* consumer(void* arg) {
 }
 
 int main() {
+    // Desabilitar buffering do stdout para garantir transmissão instantânea via pipe
+    setvbuf(stdout, NULL, _IONBF, 0);
+    
     pthread_t prod_thread, cons_thread1, cons_thread2;
     srand(time(NULL));
     
