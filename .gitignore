@@ -7,7 +7,6 @@ c/*
 *.out
 
 # Go build outputs
-go/*
 !go/*.go
 !go/go.mod
 !go/go.sum

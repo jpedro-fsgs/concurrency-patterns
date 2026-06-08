@@ -30,11 +30,11 @@ DEMOS: dict[str, dict] = {
         "cwd": "c/",
     },
     "go_deadlock": {
-        "cmd": ["go", "run", "deadlock.go"],
+        "cmd": ["go", "run", "deadlock/deadlock.go"],
         "cwd": "go/",
     },
     "go_correct": {
-        "cmd": ["go", "run", "main.go"],
+        "cmd": ["go", "run", "correct/main.go"],
         "cwd": "go/",
     },
 }
