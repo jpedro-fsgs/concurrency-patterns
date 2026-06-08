@@ -3,6 +3,51 @@
 
 ---
 
+## 🚀 Como Executar a Apresentação e as Demos
+
+Para visualizar a apresentação interativa (que inclui slides teóricos e as demos rodando diretamente no navegador), siga os passos abaixo no terminal da pasta do projeto. O guia cobre tanto ambientes baseados em Unix (Linux/Mac) quanto Windows.
+
+### Pré-requisitos
+Certifique-se de ter instalado em sua máquina:
+- **Python 3.8+**
+- **Compilador C** (`gcc` e `make`) para rodar as demos em C.
+- **Go** para rodar as demos em Go.
+
+### Passos para Execução
+
+**1. Crie o Ambiente Virtual (Apenas na primeira vez)**
+```bash
+python -m venv .venv
+```
+
+**2. Ative o Ambiente Virtual**
+*   **Linux / macOS:**
+    ```bash
+    source .venv/bin/activate
+    ```
+*   **Windows (PowerShell):**
+    ```powershell
+    .\.venv\Scripts\Activate.ps1
+    ```
+*   **Windows (Command Prompt):**
+    ```cmd
+    .venv\Scripts\activate.bat
+    ```
+
+**3. Instale as Dependências**
+```bash
+pip install -r requirements.txt
+```
+
+**4. Inicie o Servidor FastAPI**
+```bash
+python run.py
+```
+
+Acesse no seu navegador: **http://localhost:8000** (Você será redirecionado automaticamente para a apresentação).
+
+---
+
 ## 1. Introdução e Objetivo
 
 O presente trabalho aborda a implementação e análise comparativa do problema clássico do **Produtor-Consumidor com Buffer Circular**, explorando dois paradigmas distintos de suporte à concorrência:
@@ -18,9 +63,9 @@ O objetivo principal é entender como diferentes níveis de abstração afetam o
 Na implementação em C, o buffer circular é uma região física de memória global compartilhada entre as threads produtoras e consumidoras. A concorrência exige que o desenvolvedor gerencie ativamente a sincronização das threads de forma manual.
 
 Os códigos-fonte detalhados das implementações estão disponíveis em:
-- [Solução Correta com Mutex e Variáveis de Condição](https://github.com/jpedro-fsgs/concurrency-patterns/tree/main/c/producer_consumer.c)
-- [Simulação de Deadlock Silencioso](https://github.com/jpedro-fsgs/concurrency-patterns/tree/main/c/producer_consumer_deadlock.c)
-- [Demonstração de Condição de Corrida sem Proteção](https://github.com/jpedro-fsgs/concurrency-patterns/tree/main/c/race_condition.c)
+- [Solução Correta com Mutex e Variáveis de Condição](c/producer_consumer.c)
+- [Simulação de Deadlock Silencioso](c/producer_consumer_deadlock.c)
+- [Demonstração de Condição de Corrida sem Proteção](c/race_condition.c)
 
 ### 2.1. Sincronização de Competição (Exclusão Mútua)
 A **sincronização de competição** visa garantir que apenas uma thread acesse a seção crítica (leitura/escrita no buffer) por vez, evitando corrupção de memória. 
@@ -52,7 +97,7 @@ A chamada `pthread_cond_wait` libera o mutex associado de forma atômica e bloqu
 
 ### 2.3. Gerenciamento de Recursos e Prevenção de Deadlocks
 Uma falha grave em C é esquecer de liberar um mutex adquirido ou sinalizar variáveis de condição. 
-- No arquivo [producer_consumer_deadlock.c](https://github.com/jpedro-fsgs/concurrency-patterns/tree/main/c/producer_consumer_deadlock.c#L37), demonstramos um **deadlock silencioso**: o produtor propositalmente não sinaliza `cond_empty` após inserir itens. Consequentemente, as threads consumidoras adormecem para sempre em `cond_empty`, e eventualmente o buffer enche, fazendo com que o produtor adormeça em `cond_full`. O programa congela por completo sem qualquer alerta do sistema operacional.
+- No arquivo [producer_consumer_deadlock.c](c/producer_consumer_deadlock.c#L37), demonstramos um **deadlock silencioso**: o produtor propositalmente não sinaliza `cond_empty` após inserir itens. Consequentemente, as threads consumidoras adormecem para sempre em `cond_empty`, e eventualmente o buffer enche, fazendo com que o produtor adormeça em `cond_full`. O programa congela por completo sem qualquer alerta do sistema operacional.
 - Para prevenir vazamento de recursos e bloqueios indesejados, todos os caminhos de execução liberam os mutexes e as estruturas de concorrência são desalocadas ao final da rotina principal:
   ```c
   pthread_mutex_destroy(&mutex);
@@ -68,8 +113,8 @@ A linguagem Go adota a filosofia derivada de CSP de **passagem de mensagens**, e
 > *"Não se comunique compartilhando memória; em vez disso, compartilhe memória se comunicando."*
 
 A implementação em Go pode ser vista em:
-- [Solução Correta com Canais Síncronos/Bufferizados](https://github.com/jpedro-fsgs/concurrency-patterns/tree/main/go/main.go)
-- [Demonstração de Deadlock Detectado pelo Runtime](https://github.com/jpedro-fsgs/concurrency-patterns/tree/main/go/deadlock.go)
+- [Solução Correta com Canais Síncronos/Bufferizados](go/main.go)
+- [Demonstração de Deadlock Detectado pelo Runtime](go/deadlock.go)
 
 ### 3.1. Sincronização de Competição Implícita
 Em Go, o buffer circular de capacidade 5 é abstraído por um canal de inteiros bufferizado (`chan int`):
@@ -86,7 +131,7 @@ Esta sinalização implícita elimina qualquer necessidade de *busy waiting* (lo
 
 ### 3.3. Detecção Automática de Deadlock no Runtime
 Diferente de C, que trava silenciosamente quando ocorre um impasse, o runtime do Go monitora ativamente o estado de todas as goroutines do sistema.
-No arquivo [deadlock.go](https://github.com/jpedro-fsgs/concurrency-patterns/tree/main/go/deadlock.go#L29), simulamos um travamento total em que a thread principal e as goroutines ficam presas esperando canais vazios sem nenhum produtor ativo. O runtime detecta que não há nenhuma rotina capaz de desbloquear o sistema (nenhum progresso futuro é possível) e encerra a execução com um pânico explícito de deadlock:
+No arquivo [deadlock.go](go/deadlock.go#L29), simulamos um travamento total em que a thread principal e as goroutines ficam presas esperando canais vazios sem nenhum produtor ativo. O runtime detecta que não há nenhuma rotina capaz de desbloquear o sistema (nenhum progresso futuro é possível) e encerra a execução com um pânico explícito de deadlock:
 ```text
 fatal error: all goroutines are asleep - deadlock!
 ```

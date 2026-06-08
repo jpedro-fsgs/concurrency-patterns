@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Concorrência Multi-Paradigma — Apresentação</title>
+
+  <!-- Reveal.js Core -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/theme/black.css" id="theme">
+
+  <!-- Highlight.js (Syntax Highlighting) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/monokai.css">
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+  <!-- Custom Theme -->
+  <link rel="stylesheet" href="css/presentation.css">
+</head>
+<body>
+  <div class="reveal">
+    <div class="slides">
+
+      <!-- ══════════════════════════════════════════════ -->
+      <!-- SEÇÃO 1: CAPA                                 -->
+      <!-- ══════════════════════════════════════════════ -->
+      <section>
+        <div class="title-slide">
+          <h1 class="title-main">Concorrência<br><span class="title-accent">Multi-Paradigma</span></h1>
+          <p class="title-sub">Produtor-Consumidor com Buffer Circular</p>
+          <div class="title-langs">
+            <span class="pres-badge badge-c">C / pthreads</span>
+            <span class="title-vs">vs</span>
+            <span class="pres-badge badge-go">Go / goroutines</span>
+          </div>
+          <div class="title-meta">
+            <p>Sistemas Operacionais — 2025</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════ -->
+      <!-- SEÇÃO 2: AGENDA                               -->
+      <!-- ══════════════════════════════════════════════ -->
+      <section>
+        <h2>Agenda</h2>
+        <ol class="agenda-list">
+          <li class="fragment fade-right">Fundamentos de Concorrência</li>
+          <li class="fragment fade-right">Race Condition — <span class="text-c">C</span></li>
+          <li class="fragment fade-right">O Buffer Circular</li>
+          <li class="fragment fade-right">Deadlock — <span class="text-danger">C</span> e <span class="text-go">Go</span></li>
+          <li class="fragment fade-right">Solução com Mutex — <span class="text-c">C</span></li>
+          <li class="fragment fade-right">Solução com Canais — <span class="text-go">Go</span></li>
+          <li class="fragment fade-right">Análise Comparativa</li>
+          <li class="fragment fade-right">Conclusão</li>
+        </ol>
+      </section>
+
+      <!-- ══════════════════════════════════════════════ -->
+      <!-- SEÇÃO 3: FUNDAMENTOS                          -->
+      <!-- ══════════════════════════════════════════════ -->
+      <section>
+        <!-- 3.1 Concorrência vs Paralelismo -->
+        <section>
+          <h2>Concorrência vs Paralelismo</h2>
+          <div class="two-col">
+            <div class="col fragment fade-right">
+              <h3 class="text-go">Concorrência</h3>
+              <p class="small-text">Gerenciar múltiplas tarefas <em>ao mesmo tempo</em></p>
+              <div class="timeline-diagram">
+                <div class="timeline-row">
+                  <span class="timeline-label">CPU</span>
+                  <div class="timeline-bar bar-a">T1</div>
+                  <div class="timeline-bar bar-b">T2</div>
+                  <div class="timeline-bar bar-a">T1</div>
+                  <div class="timeline-bar bar-b">T2</div>
+                </div>
+              </div>
+              <p class="small-text muted">Intercalação em 1 núcleo</p>
+            </div>
+            <div class="col fragment fade-right">
+              <h3 class="text-success">Paralelismo</h3>
+              <p class="small-text">Executar múltiplas tarefas <em>simultaneamente</em></p>
+              <div class="timeline-diagram">
+                <div class="timeline-row">
+                  <span class="timeline-label">CPU 1</span>
+                  <div class="timeline-bar bar-a" style="flex:4">T1</div>
+                </div>
+                <div class="timeline-row">
+                  <span class="timeline-label">CPU 2</span>
+                  <div class="timeline-bar bar-b" style="flex:4">T2</div>
+                </div>
+              </div>
+              <p class="small-text muted">Execução real em N núcleos</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3.2 Threads vs Goroutines -->
+        <section>
+          <h2>Threads de Kernel vs Goroutines</h2>
+          <div class="two-col">
+            <div class="col fragment fade-up">
+              <div class="feature-card card-c">
+                <h3><span class="pres-badge badge-c">C</span> pthreads</h3>
+                <ul class="feature-list">
+                  <li>Mapeamento <strong>1:1</strong> com kernel</li>
+                  <li>Pilha fixa: <strong class="text-danger">2–8 MB</strong></li>
+                  <li>Context switch pelo <strong>SO</strong></li>
+                  <li>Criação via <code>syscall</code></li>
+                </ul>
+              </div>
+            </div>
+            <div class="col fragment fade-up">
+              <div class="feature-card card-go">
+                <h3><span class="pres-badge badge-go">Go</span> goroutines</h3>
+                <ul class="feature-list">
+                  <li>Mapeamento <strong>M:N</strong> (user-space)</li>
+                  <li>Pilha dinâmica: <strong class="text-success">2 KB</strong></li>
+                  <li>Context switch pelo <strong>runtime</strong></li>
+                  <li>Criação: <code>go func()</code></li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3.3 O Ciclo de Vida -->
+        <section>
+          <h2>O Ciclo de Vida: Criar e Aguardar</h2>
+          <div class="two-col lifecycle-diagram">
+            <div class="col fragment fade-up">
+              <div class="lifecycle-box box-c">
+                <h3 class="text-c">C / pthreads</h3>
+                <div class="code-step"><code>pthread_t t1;</code></div>
+                <div class="arrow-down">↓</div>
+                <div class="code-step highlight-step"><code>pthread_create(&t1, NULL, f, arg);</code><br><span class="small-text muted">Bifurca o fluxo de execução (Fork)</span></div>
+                <div class="arrow-down split">↓&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓</div>
+                <div class="code-step parallel"><span>Main</span><span>Thread T1</span></div>
+                <div class="arrow-down merge">↘&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↙</div>
+                <div class="code-step highlight-step"><code>pthread_join(t1, NULL);</code><br><span class="small-text muted">Bloqueia até T1 terminar (Join)</span></div>
+              </div>
+            </div>
+            <div class="col fragment fade-up">
+              <div class="lifecycle-box box-go">
+                <h3 class="text-go">Go / goroutines</h3>
+                <div class="code-step"><code>var wg sync.WaitGroup</code><br><code>wg.Add(1)</code></div>
+                <div class="arrow-down">↓</div>
+                <div class="code-step highlight-step"><code>go func() { ... }()</code><br><span class="small-text muted">Cria goroutine leve</span></div>
+                <div class="arrow-down split">↓&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;↓</div>
+                <div class="code-step parallel"><span>Main</span><span>Goroutine</span></div>
+                <div class="arrow-down merge" style="font-size:0.5em;color:var(--text-muted)">wg.Done() ↙</div>
+                <div class="code-step highlight-step"><code>wg.Wait()</code><br><span class="small-text muted">Bloqueia até contador chegar a 0</span></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3.4 Tipos de Sincronização -->
+        <section>
+          <h2>Dois Tipos de Sincronização</h2>
+          <div class="two-col">
+            <div class="col fragment fade-up">
+              <div class="sync-card sync-competition">
+                <div class="sync-icon">🔒</div>
+                <h3>Competição</h3>
+                <p class="sync-aka">Exclusão Mútua</p>
+                <p class="small-text">Garantir que apenas <strong>uma thread</strong> acesse a seção crítica por vez</p>
+                <div class="sync-impl">
+                  <span class="pres-badge badge-c">mutex</span>
+                  <span class="pres-badge badge-go">channel</span>
+                </div>
+              </div>
+            </div>
+            <div class="col fragment fade-up">
+              <div class="sync-card sync-cooperation">
+                <div class="sync-icon">🤝</div>
+                <h3>Cooperação</h3>
+                <p class="sync-aka">Atraso de Tarefas</p>
+                <p class="small-text">Uma thread espera que <strong>outra</strong> execute uma ação antes de prosseguir</p>
+                <div class="sync-impl">
+                  <span class="pres-badge badge-c">cond_wait</span>
+                  <span class="pres-badge badge-go">← chan</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ══════════════════════════════════════════════ -->
+      <!-- SEÇÃO 4: RACE CONDITION                       -->
+      <!-- ══════════════════════════════════════════════ -->
+      <section>
+        <!-- 4.1 Diagrama -->
+        <section>
+          <h2>⚡ Race Condition</h2>
+          <p class="slide-desc">A operação <code>counter++</code> <strong>não é atômica</strong> — é compilada em 3 instruções:</p>
+          <div class="race-diagram fragment fade-up">
+            <div class="race-timeline">
+              <div class="race-col">
+                <h4 class="text-success">Thread 1</h4>
+                <div class="race-step">① Load counter → <strong>5</strong></div>
+                <div class="race-step race-interrupted">② Increment → <strong>6</strong></div>
+                <div class="race-step race-gap">⏸ Interrompida pelo SO</div>
+                <div class="race-step race-problem">③ Store <strong>6</strong> → counter</div>
+              </div>
+              <div class="race-col">
+                <h4 class="text-go">Thread 2</h4>
+                <div class="race-step race-gap">&nbsp;</div>
+                <div class="race-step">① Load counter → <strong>5</strong></div>
+                <div class="race-step">② Increment → <strong>6</strong></div>
+                <div class="race-step">③ Store <strong>6</strong> → counter</div>
+              </div>
+            </div>
+            <div class="race-result-box fragment fade-up">
+              <span class="text-danger">Resultado: counter = 6</span> em vez de <span class="text-success">7</span> — <strong>1 incremento perdido!</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4.2 Código -->
+        <section>
+          <h2>⚡ Race Condition — Código <span class="pres-badge badge-c">C</span></h2>
+          <pre><code class="language-c" data-trim>
+#define NUM_THREADS 2
+#define INCREMENTS_PER_THREAD 500000000
+
+// Variável compartilhada (sem proteção!)
+volatile long long counter = 0;
+
+void* increment_counter(void* arg) {
+    for (int i = 0; i < INCREMENTS_PER_THREAD; i++) {
+        counter++;  // ❌ NÃO-ATÔMICO: Load → Inc → Store
+    }
+    return NULL;
+}
+          </code></pre>
+          <p class="fragment fade-up slide-note">
+            2 threads × 500M incrementos = <span class="text-success">1.000.000.000</span> esperado<br>
+            mas o valor real é <span class="text-danger">sempre menor</span>
+          </p>
+        </section>
+
+        <!-- 4.3 Demo ao Vivo -->
+        <section data-background-color="#0a0a14">
+          <h2>⚡ Race Condition — Demo <span class="pres-badge badge-c">C</span></h2>
+          <div class="pres-demo" data-demo="c_race">
+            <div class="pres-demo-viz">
+              <div class="pres-demo-race">
+                <div class="pres-demo-race-box expected">
+                  <span class="pres-demo-race-label">Esperado</span>
+                  <span class="pres-demo-race-number expected-val">1.000.000.000</span>
+                </div>
+                <div class="pres-demo-race-box actual">
+                  <span class="pres-demo-race-label">Obtido</span>
+                  <span class="pres-demo-race-number actual-val">???</span>
+                </div>
+              </div>
+              <div class="pres-demo-loss">
+                <span class="pres-demo-loss-label">Perda: —</span>
+                <div class="pres-demo-pbar"><div class="pres-demo-pfill loss-fill"></div></div>
+              </div>
+            </div>
+            <div class="pres-demo-log"></div>
+            <div class="pres-demo-controls">
+              <button class="pres-btn pres-btn-start" onclick="presStartDemo(this)">▶ Iniciar Demo</button>
+              <button class="pres-btn pres-btn-stop" onclick="presStopDemo(this)" disabled>⏹ Parar</button>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ══════════════════════════════════════════════ -->
+      <!-- SEÇÃO 5: BUFFER CIRCULAR                      -->
+      <!-- ══════════════════════════════════════════════ -->
+      <section>
+        <h2>O Buffer Circular</h2>
+        <p class="slide-desc">Estrutura de dados compartilhada entre produtor e consumidor</p>
+        <div class="buffer-explain fragment fade-up">
+          <div class="buffer-explain-row">
+            <div class="explain-entity explain-producer">Produtor</div>
+            <div class="explain-arrow">→ <code>buffer[in]</code></div>
+            <div class="explain-buffer">
+              <div class="explain-slot filled">1</div>
+              <div class="explain-slot filled">2</div>
+              <div class="explain-slot filled">3</div>
+              <div class="explain-slot empty"></div>
+              <div class="explain-slot empty"></div>
+            </div>
+            <div class="explain-arrow"><code>buffer[out]</code> →</div>
+            <div class="explain-entity explain-consumer">Consumidor</div>
+          </div>
+          <div class="explain-labels">
+            <span class="explain-ptr-in">↑ in = 3</span>
+            <span class="explain-ptr-out">↑ out = 0</span>
+          </div>
+        </div>
+        <div class="buffer-rules fragment fade-up">
+          <div class="rule">📦 <strong>Cheio</strong> (count == SIZE) → produtor <span class="text-danger">bloqueia</span></div>
+          <div class="rule">📭 <strong>Vazio</strong> (count == 0) → consumidor <span class="text-danger">bloqueia</span></div>
+          <div class="rule">🔄 Índices circulares: <code>in = (in + 1) % SIZE</code></div>
+        </div>
+      </section>
+
+      <!-- ══════════════════════════════════════════════ -->
+      <!-- SEÇÃO 6: DEADLOCK                             -->
+      <!-- ══════════════════════════════════════════════ -->
+      <section>
+        <!-- 6.1 Definição -->
+        <section>
+          <h2>🔒 Deadlock</h2>
+          <blockquote class="deadlock-quote fragment fade-up">
+            Situação em que <strong>duas ou mais threads</strong> ficam bloqueadas permanentemente,
+            cada uma esperando por um recurso que a outra detém.
+          </blockquote>
+          <div class="coffman fragment fade-up">
+            <h4>Condições de Coffman (todas necessárias):</h4>
+            <div class="coffman-grid">
+              <div class="coffman-item">🔒 Exclusão Mútua</div>
+              <div class="coffman-item">🤲 Hold and Wait</div>
+              <div class="coffman-item">🚫 Não-preempção</div>
+              <div class="coffman-item">🔄 Espera Circular</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6.2 Código C Deadlock -->
+        <section>
+          <h2>🔒 Deadlock em C — O Erro <span class="pres-badge badge-c">C</span></h2>
+          <p class="slide-desc">O produtor <span class="text-danger">esquece de sinalizar</span> que há dados disponíveis:</p>
+          <pre><code class="language-c" data-trim>
+// PRODUTOR — inseriu item no buffer
+buffer[in] = item;
+in = (in + 1) % BUFFER_SIZE;
+count++;
+
+// ❌ ERRO: Esquecemos de acordar o consumidor!
+// pthread_cond_signal(&cond_empty);  ← COMENTADO!
+
+pthread_mutex_unlock(&mutex);
+          </code></pre>
+          <p class="fragment fade-up slide-note">
+            O consumidor dorme em <code>cond_wait()</code> para sempre.<br>
+            O buffer enche. O produtor também dorme. <strong class="text-danger">Travamento silencioso.</strong>
+          </p>
+        </section>
+
+        <!-- 6.3 Demo C Deadlock -->
+        <section data-background-color="#0a0a14">
+          <h2>🔒 Deadlock Silencioso — Demo <span class="pres-badge badge-c">C</span></h2>
+          <div class="pres-demo" data-demo="c_deadlock">
+            <div class="pres-demo-viz">
+              <div class="pres-demo-buffer-row">
+                <div class="pres-demo-entity producer">Produtor</div>
+                <div class="pres-demo-buffer-col">
+                  <div class="pres-demo-ptr-row"><div class="pres-demo-ptr in" style="--si:0"><span class="ptr-lbl">in</span><span class="ptr-arr">▼</span></div></div>
+                  <div class="pres-demo-slots">
+                    <div class="pres-demo-slot empty" data-idx="0"><span class="sc"></span><span class="si">0</span></div>
+                    <div class="pres-demo-slot empty" data-idx="1"><span class="sc"></span><span class="si">1</span></div>
+                    <div class="pres-demo-slot empty" data-idx="2"><span class="sc"></span><span class="si">2</span></div>
+                    <div class="pres-demo-slot empty" data-idx="3"><span class="sc"></span><span class="si">3</span></div>
+                    <div class="pres-demo-slot empty" data-idx="4"><span class="sc"></span><span class="si">4</span></div>
+                  </div>
+                  <div class="pres-demo-ptr-row"><div class="pres-demo-ptr out" style="--si:0"><span class="ptr-arr">▲</span><span class="ptr-lbl">out</span></div></div>
+                </div>
+                <div class="pres-demo-entity consumer">Consumidor</div>
+              </div>
+              <div class="pres-demo-progress">
+                <span class="pres-demo-progress-label">0 / 15 itens</span>
+                <div class="pres-demo-pbar"><div class="pres-demo-pfill"></div></div>
+              </div>
+            </div>
+            <div class="pres-demo-log"></div>
+            <div class="pres-demo-controls">
+              <button class="pres-btn pres-btn-start" onclick="presStartDemo(this)">▶ Iniciar Demo</button>
+              <button class="pres-btn pres-btn-stop" onclick="presStopDemo(this)" disabled>⏹ Parar</button>
+            </div>
+            <div class="pres-deadlock-overlay">
+              <div class="pres-deadlock-box">
+                <span class="pres-deadlock-icon">⚠</span>
+                <h3>DEADLOCK DETECTADO</h3>
+                <p class="pres-deadlock-msg">O programa travou — nenhuma thread consegue prosseguir.</p>
+                <button class="pres-btn pres-btn-close" onclick="presHideDeadlock(this)">Fechar</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6.4 Código Go Deadlock -->
+        <section>
+          <h2>🔒 Deadlock em Go — Detecção Automática <span class="pres-badge badge-go">Go</span></h2>
+          <pre><code class="language-go" data-trim>
+ch := make(chan int) // Canal síncrono (sem buffer)
+
+// Goroutine tenta ler — bloqueia esperando dados
+go func() {
+    item := <-ch  // Bloqueia!
+}()
+
+// Main também bloqueia em outro canal
+deadlockChan := make(chan string)
+<-deadlockChan  // Todas as goroutines dormem!
+
+// O runtime detecta e emite: fatal error: all goroutines are asleep - deadlock!
+          </code></pre>
+          <p class="fragment fade-up slide-note">
+            Diferente do C, o <strong class="text-go">runtime do Go</strong> detecta automaticamente<br>
+            que nenhuma goroutine poderá fazer progresso e <strong>encerra o programa</strong>.
+          </p>
+        </section>
+
+        <!-- 6.5 Demo Go Deadlock -->
+        <section data-background-color="#0a0a14">
+          <h2>🔒 Deadlock Detectado — Demo <span class="pres-badge badge-go">Go</span></h2>
+          <div class="pres-demo" data-demo="go_deadlock">
+            <div class="pres-demo-viz">
+              <div class="pres-demo-go-deadlock-info">
+                <p>O runtime do Go analisará o estado de todas as goroutines...</p>
+              </div>
+            </div>
+            <div class="pres-demo-log"></div>
+            <div class="pres-demo-controls">
+              <button class="pres-btn pres-btn-start" onclick="presStartDemo(this)">▶ Iniciar Demo</button>
+              <button class="pres-btn pres-btn-stop" onclick="presStopDemo(this)" disabled>⏹ Parar</button>
+            </div>
+            <div class="pres-deadlock-overlay">
+              <div class="pres-deadlock-box">
+                <span class="pres-deadlock-icon">⚠</span>
+                <h3>DEADLOCK DETECTADO</h3>
+                <p class="pres-deadlock-msg">fatal error: all goroutines are asleep - deadlock!</p>
+                <button class="pres-btn pres-btn-close" onclick="presHideDeadlock(this)">Fechar</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ══════════════════════════════════════════════ -->
+      <!-- SEÇÃO 7: SOLUÇÃO C (MUTEX)                    -->
+      <!-- ══════════════════════════════════════════════ -->
+      <section>
+        <!-- 7.1 A API pthreads -->
+        <section>
+          <h2>🛠️ A API pthreads de Sincronização</h2>
+          <p class="slide-desc">O padrão POSIX Threads fornece os blocos fundamentais para controle manual de concorrência:</p>
+          <div class="api-cards">
+            <div class="api-card fragment fade-up">
+              <div class="api-card-header">
+                <span class="api-icon">🔒</span>
+                <code>pthread_mutex_t</code>
+              </div>
+              <p class="small-text">Garante exclusão mútua. Apenas a thread que possui o <em>lock</em> pode acessar a região crítica.</p>
+              <div class="api-functions">
+                <span class="pres-badge badge-c">_lock()</span> <span class="pres-badge badge-c">_unlock()</span>
+              </div>
+            </div>
+            <div class="api-card fragment fade-up">
+              <div class="api-card-header">
+                <span class="api-icon">💤</span>
+                <code>pthread_cond_wait</code>
+              </div>
+              <p class="small-text">Libera o mutex <strong>atomicamente</strong> e coloca a thread para dormir na fila da variável de condição. Acorda com o lock readquirido.</p>
+            </div>
+            <div class="api-card fragment fade-up">
+              <div class="api-card-header">
+                <span class="api-icon">🔔</span>
+                <code>pthread_cond_signal</code>
+              </div>
+              <p class="small-text">Acorda <strong>uma</strong> thread que está dormindo (ou usa-se <code>_broadcast</code> para todas). <em>Atenção: Não libera o lock imediatamente!</em></p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7.2 Código -->
+        <section>
+          <h2>🛡️ Solução em C — Mutex + Condição <span class="pres-badge badge-c">C</span></h2>
+          <div class="two-col code-compare">
+            <div class="col">
+              <h4 class="text-success">Produtor</h4>
+              <pre><code class="language-c" data-trim>
+pthread_mutex_lock(&mutex);
+
+while (count == BUFFER_SIZE)
+    pthread_cond_wait(&cond_full, &mutex);
+
+// Seção Crítica
+buffer[in] = item;
+in = (in + 1) % BUFFER_SIZE;
+count++;
+
+pthread_cond_signal(&cond_empty); // ✅ Acorda consumidor
+pthread_mutex_unlock(&mutex);
+              </code></pre>
+            </div>
+            <div class="col">
+              <h4 class="text-go">Consumidor</h4>
+              <pre><code class="language-c" data-trim>
+pthread_mutex_lock(&mutex);
+
+while (count == 0 && !finished)
+    pthread_cond_wait(&cond_empty, &mutex);
+
+// Seção Crítica
+int item = buffer[out];
+out = (out + 1) % BUFFER_SIZE;
+count--;
+
+pthread_cond_signal(&cond_full); // ✅ Acorda produtor
+pthread_mutex_unlock(&mutex);
+              </code></pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7.2 Demo -->
+        <section data-background-color="#0a0a14">
+          <h2>🛡️ Solução com Mutex — Demo <span class="pres-badge badge-c">C</span></h2>
+          <div class="pres-demo" data-demo="c_correct">
+            <div class="pres-demo-viz">
+              <div class="pres-demo-buffer-row">
+                <div class="pres-demo-entity producer">Produtor</div>
+                <div class="pres-demo-buffer-col">
+                  <div class="pres-demo-ptr-row"><div class="pres-demo-ptr in" style="--si:0"><span class="ptr-lbl">in</span><span class="ptr-arr">▼</span></div></div>
+                  <div class="pres-demo-slots">
+                    <div class="pres-demo-slot empty" data-idx="0"><span class="sc"></span><span class="si">0</span></div>
+                    <div class="pres-demo-slot empty" data-idx="1"><span class="sc"></span><span class="si">1</span></div>
+                    <div class="pres-demo-slot empty" data-idx="2"><span class="sc"></span><span class="si">2</span></div>
+                    <div class="pres-demo-slot empty" data-idx="3"><span class="sc"></span><span class="si">3</span></div>
+                    <div class="pres-demo-slot empty" data-idx="4"><span class="sc"></span><span class="si">4</span></div>
+                  </div>
+                  <div class="pres-demo-ptr-row"><div class="pres-demo-ptr out" style="--si:0"><span class="ptr-arr">▲</span><span class="ptr-lbl">out</span></div></div>
+                </div>
+                <div class="pres-demo-entity consumer">Consumidor</div>
+              </div>
+              <div class="pres-demo-progress">
+                <span class="pres-demo-progress-label">0 / 15 itens</span>
+                <div class="pres-demo-pbar"><div class="pres-demo-pfill"></div></div>
+              </div>
+            </div>
+            <div class="pres-demo-log"></div>
+            <div class="pres-demo-controls">
+              <button class="pres-btn pres-btn-start" onclick="presStartDemo(this)">▶ Iniciar Demo</button>
+              <button class="pres-btn pres-btn-stop" onclick="presStopDemo(this)" disabled>⏹ Parar</button>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ══════════════════════════════════════════════ -->
+      <!-- SEÇÃO 8: SOLUÇÃO GO (CSP)                     -->
+      <!-- ══════════════════════════════════════════════ -->
+      <section>
+        <!-- 8.1 O que é um Channel? -->
+        <section>
+          <h2>O que é um Channel?</h2>
+          <p class="slide-desc">Um conduíte tipado que conecta goroutines concorrentes de forma segura.</p>
+          <div class="channel-explain fragment fade-up">
+            <div class="channel-visual">
+              <div class="channel-sender"><span class="text-success">Goroutine A</span><br><code>ch &lt;- valor</code><br><span class="small-text muted">Envia</span></div>
+              <div class="channel-pipe">
+                <div class="pipe-wall top"></div>
+                <div class="pipe-content">
+                  <span class="pipe-item">42</span>
+                  <span class="pipe-arrow">→</span>
+                  <span class="pipe-item">"Olá"</span>
+                  <span class="pipe-arrow">→</span>
+                </div>
+                <div class="pipe-wall bottom"></div>
+              </div>
+              <div class="channel-receiver"><span class="text-info">Goroutine B</span><br><code>valor = &lt;-ch</code><br><span class="small-text muted">Recebe</span></div>
+            </div>
+          </div>
+          <div class="two-col channel-types" style="margin-top: 40px;">
+            <div class="col fragment fade-up">
+              <h4 class="text-danger">Síncrono (Unbuffered)</h4>
+              <p class="small-text"><code>make(chan int)</code></p>
+              <p class="small-text muted">O emissor bloqueia até que o receptor esteja pronto para receber. Funciona como um ponto de encontro (<em>rendezvous</em>).</p>
+            </div>
+            <div class="col fragment fade-up">
+              <h4 class="text-success">Bufferizado</h4>
+              <p class="small-text"><code>make(chan int, 5)</code></p>
+              <p class="small-text muted">Possui uma fila interna no runtime. O emissor só bloqueia se o buffer estiver <strong>cheio</strong>. O receptor bloqueia se estiver <strong>vazio</strong>.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8.2 Código -->
+        <section>
+          <h2>🚀 Solução em Go — Channels <span class="pres-badge badge-go">Go</span></h2>
+          <pre><code class="language-go" data-trim>
+// Buffer circular = canal bufferizado!
+buffer := make(chan int, 5)
+
+// Produtor — envio bloqueia se canal cheio
+func producer(buffer chan<- int) {
+    for item := 1; item <= totalItems; item++ {
+        buffer <- item  // Bloqueio automático + exclusão mútua
+    }
+    close(buffer)  // Sinaliza fim da produção
+}
+
+// Consumidor — range consome até fechar
+func consumer(id int, buffer <-chan int) {
+    for item := range buffer {
+        fmt.Println("Consumiu", item)  // Seguro e simples!
+    }
+}
+          </code></pre>
+          <div class="go-philosophy fragment fade-up">
+            <blockquote>
+              "Não compartilhe memória para se comunicar.<br>
+              <strong>Comunique-se para compartilhar memória.</strong>"
+            </blockquote>
+          </div>
+        </section>
+
+        <!-- 8.2 Demo -->
+        <section data-background-color="#0a0a14">
+          <h2>🚀 Solução com Canais — Demo <span class="pres-badge badge-go">Go</span></h2>
+          <div class="pres-demo" data-demo="go_correct">
+            <div class="pres-demo-viz">
+              <div class="pres-demo-buffer-row">
+                <div class="pres-demo-entity producer">Produtor</div>
+                <div class="pres-demo-buffer-col">
+                  <div class="pres-demo-ptr-row"><div class="pres-demo-ptr in" style="--si:0"><span class="ptr-lbl">in</span><span class="ptr-arr">▼</span></div></div>
+                  <div class="pres-demo-slots">
+                    <div class="pres-demo-slot empty" data-idx="0"><span class="sc"></span><span class="si">0</span></div>
+                    <div class="pres-demo-slot empty" data-idx="1"><span class="sc"></span><span class="si">1</span></div>
+                    <div class="pres-demo-slot empty" data-idx="2"><span class="sc"></span><span class="si">2</span></div>
+                    <div class="pres-demo-slot empty" data-idx="3"><span class="sc"></span><span class="si">3</span></div>
+                    <div class="pres-demo-slot empty" data-idx="4"><span class="sc"></span><span class="si">4</span></div>
+                  </div>
+                  <div class="pres-demo-ptr-row"><div class="pres-demo-ptr out" style="--si:0"><span class="ptr-arr">▲</span><span class="ptr-lbl">out</span></div></div>
+                </div>
+                <div class="pres-demo-entity consumer">Consumidor</div>
+              </div>
+              <div class="pres-demo-progress">
+                <span class="pres-demo-progress-label">0 / 15 itens</span>
+                <div class="pres-demo-pbar"><div class="pres-demo-pfill"></div></div>
+              </div>
+            </div>
+            <div class="pres-demo-log"></div>
+            <div class="pres-demo-controls">
+              <button class="pres-btn pres-btn-start" onclick="presStartDemo(this)">▶ Iniciar Demo</button>
+              <button class="pres-btn pres-btn-stop" onclick="presStopDemo(this)" disabled>⏹ Parar</button>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ══════════════════════════════════════════════ -->
+      <!-- SEÇÃO 9: ANÁLISE COMPARATIVA                  -->
+      <!-- ══════════════════════════════════════════════ -->
+      <section>
+        <!-- 9.1 Tabela -->
+        <section>
+          <h2>📊 Análise Comparativa</h2>
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>Critério</th>
+                <th><span class="pres-badge badge-c">C</span></th>
+                <th><span class="pres-badge badge-go">Go</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="fragment fade-up">
+                <td>Modelo</td>
+                <td>Memória Compartilhada</td>
+                <td>Passagem de Mensagens (CSP)</td>
+              </tr>
+              <tr class="fragment fade-up">
+                <td>Threads</td>
+                <td>Kernel Threads (1:1)</td>
+                <td>Goroutines (M:N)</td>
+              </tr>
+              <tr class="fragment fade-up">
+                <td>Competição</td>
+                <td>Explícita (<code>mutex</code>)</td>
+                <td>Implícita (canal)</td>
+              </tr>
+              <tr class="fragment fade-up">
+                <td>Cooperação</td>
+                <td>Explícita (<code>cond_wait</code>)</td>
+                <td>Bloqueio nativo do canal</td>
+              </tr>
+              <tr class="fragment fade-up">
+                <td>RAM / thread</td>
+                <td class="text-danger">2–8 MB</td>
+                <td class="text-success">~2 KB</td>
+              </tr>
+              <tr class="fragment fade-up">
+                <td>Detecção de Deadlock</td>
+                <td class="text-danger">Nenhuma (silencioso)</td>
+                <td class="text-success">Automática (runtime)</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <!-- 9.2 Pergunta -->
+        <section>
+          <h2>🤔 Pergunta Prática</h2>
+          <blockquote class="question-box fragment fade-up">
+            "Se aumentarmos o número de produtores para <strong class="text-go">1.000</strong>,
+            qual implementação apresenta o <strong>menor consumo de recursos</strong> do SO e por quê?"
+          </blockquote>
+        </section>
+
+        <!-- 9.3 Resposta -->
+        <section>
+          <h2>📐 Resposta: Go vence em escala</h2>
+          <div class="answer-grid">
+            <div class="answer-card fragment fade-up">
+              <h4>💾 RAM para 1000 threads</h4>
+              <div class="answer-compare">
+                <div><span class="pres-badge badge-c">C</span> <strong class="text-danger">~8 GB</strong></div>
+                <div><span class="pres-badge badge-go">Go</span> <strong class="text-success">~2 MB</strong></div>
+              </div>
+              <p class="small-text muted">Fator: ~4000x menor</p>
+            </div>
+            <div class="answer-card fragment fade-up">
+              <h4>⚙️ Context Switches</h4>
+              <div class="answer-compare">
+                <div><span class="pres-badge badge-c">C</span> Kernel-space (caro)</div>
+                <div><span class="pres-badge badge-go">Go</span> User-space (barato)</div>
+              </div>
+              <p class="small-text muted">Go: ~8 OS threads fixas</p>
+            </div>
+            <div class="answer-card fragment fade-up">
+              <h4>🔢 Visão do SO</h4>
+              <div class="answer-compare">
+                <div><span class="pres-badge badge-c">C</span> 1000 tarefas no kernel</div>
+                <div><span class="pres-badge badge-go">Go</span> 8 threads no kernel</div>
+              </div>
+              <p class="small-text muted">Goroutines são invisíveis ao SO</p>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- ══════════════════════════════════════════════ -->
+      <!-- SEÇÃO 10: CONCLUSÃO                           -->
+      <!-- ══════════════════════════════════════════════ -->
+      <section>
+        <h2>Conclusão</h2>
+        <div class="conclusion">
+          <div class="conclusion-item fragment fade-up">
+            <span class="pres-badge badge-c">C / pthreads</span>
+            <p>Controle total e desempenho bruto máximo, mas exige <strong>responsabilidade manual</strong> completa sobre sincronização. Erros são silenciosos e não-determinísticos.</p>
+          </div>
+          <div class="conclusion-item fragment fade-up">
+            <span class="pres-badge badge-go">Go / CSP</span>
+            <p>Canais e goroutines oferecem <strong>segurança estrutural</strong>, detecção de deadlock e escalabilidade massiva com overhead mínimo.</p>
+          </div>
+          <div class="conclusion-takeaway fragment fade-up">
+            <p>A evolução dos paradigmas de concorrência caminha para<br><strong>abstrações mais seguras</strong> sem sacrificar desempenho.</p>
+          </div>
+        </div>
+      </section>
+
+    </div><!-- /.slides -->
+  </div><!-- /.reveal -->
+
+  <!-- Reveal.js Core -->
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <!-- Plugins -->
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/highlight/highlight.js"></script>
+  <!-- Presentation Logic -->
+  <script src="js/presentation.js"></script>
+</body>
+</html>

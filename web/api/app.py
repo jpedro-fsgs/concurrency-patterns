@@ -34,4 +34,4 @@ if _STATIC_DIR.is_dir():
 @app.get("/")
 async def root():
     """Redireciona a raiz para a página principal do frontend."""
-    return RedirectResponse(url="/static/index.html")
+    return RedirectResponse(url="/static/presentation.html")
